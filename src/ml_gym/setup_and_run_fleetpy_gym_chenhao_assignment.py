@@ -35,7 +35,22 @@ if __name__ == "__main__":
     constant_cfg["evaluate"] = 1
     constant_cfg["log_level"] = "info"
 
-    from src.ml_gym.Observers.fleetcontrol_observers import FleetStateObserver
+    # -------------------------------------------------------------------------
+    # Observer imports — method-based API
+    # Each function can be registered independently; comment out any you don't need.
+    # -------------------------------------------------------------------------
+    from src.ml_gym.Observers.fleetcontrol_observers import (
+        observe_sim_time,
+        observe_vehicle_count,
+        observe_vehicle_positions,
+        observe_vehicle_statuses,
+        observe_vehicle_occupancy,
+        observe_vehicle_soc,
+        observe_vehicle_route_lengths,
+        observe_assigned_routes,
+        observe_plan_stops,
+        make_interval_gated,
+    )
 
     for sc_cfg in scenario_cfgs:
         fleetpy_config = constant_cfg + sc_cfg
@@ -51,27 +66,53 @@ if __name__ == "__main__":
         # define event for interaction between FleetPy and ML environment
         event = Events.OBSERVE_FLEET_STATE_AFTER_RECEIVING_STATUS_UPDATE
 
-        # determine detail level and prepare custom fields if needed
-        detail_level = fleetpy_config.get(G_ML_FS_DETAIL, "mini")
-        custom_fields = None
-        if detail_level == "custom":
-            custom_fields = {
-                "veh": fleetpy_config.get(G_ML_FS_CUSTOM_VEH, []),
-                "leg": fleetpy_config.get(G_ML_FS_CUSTOM_LEG, []),
-                "stop": fleetpy_config.get(G_ML_FS_CUSTOM_STOP, []),
-            }
-        # use _raw_interval != _raw_interval to detect NaN (since NaN != NaN is True), falling back to 1 when the value is missing or NaN
-        _raw_interval = fleetpy_config.get(G_ML_FS_INTERVAL)
-        recording_interval = 1 if _raw_interval is None or _raw_interval != _raw_interval else int(_raw_interval)
+        # -------------------------------------------------------------------------
+        # Class-based observer (FleetStateObserver) — kept for reference, disabled
+        # -------------------------------------------------------------------------
+        # from src.ml_gym.Observers.fleetcontrol_observers import FleetStateObserver
+        #
+        # detail_level = fleetpy_config.get(G_ML_FS_DETAIL, "mini")
+        # custom_fields = None
+        # if detail_level == "custom":
+        #     custom_fields = {
+        #         "veh": fleetpy_config.get(G_ML_FS_CUSTOM_VEH, []),
+        #         "leg": fleetpy_config.get(G_ML_FS_CUSTOM_LEG, []),
+        #         "stop": fleetpy_config.get(G_ML_FS_CUSTOM_STOP, []),
+        #     }
+        # # use _raw_interval != _raw_interval to detect NaN (since NaN != NaN is True), falling back to 1 when the value is missing or NaN
+        # _raw_interval = fleetpy_config.get(G_ML_FS_INTERVAL)
+        # recording_interval = 1 if _raw_interval is None or _raw_interval != _raw_interval else int(_raw_interval)
+        #
+        # fleet_state_observer = FleetStateObserver(
+        #     detail_level=detail_level,
+        #     custom_fields=custom_fields,
+        #     sim_start_time=fleetpy_config[G_SIM_START_TIME],
+        #     sim_time_step=fleetpy_config[G_SIM_TIME_STEP],
+        #     recording_interval=recording_interval
+        # )
+        # fp_ml_interface.register_observer(event, fleet_state_observer.observe)
+        # -------------------------------------------------------------------------
 
-        fleet_state_observer = FleetStateObserver(
-            detail_level=detail_level,
-            custom_fields=custom_fields,
-            sim_start_time=fleetpy_config[G_SIM_START_TIME],
-            sim_time_step=fleetpy_config[G_SIM_TIME_STEP],
-            recording_interval=recording_interval
-        )
-        fp_ml_interface.register_observer(event, fleet_state_observer.observe)
+        # -------------------------------------------------------------------------
+        # Method-based observers — register only the functions you need
+        # -------------------------------------------------------------------------
+        fp_ml_interface.register_observer(event, observe_sim_time)
+        fp_ml_interface.register_observer(event, observe_vehicle_count)
+        fp_ml_interface.register_observer(event, observe_vehicle_positions)
+        fp_ml_interface.register_observer(event, observe_vehicle_statuses)
+        fp_ml_interface.register_observer(event, observe_vehicle_occupancy)
+        fp_ml_interface.register_observer(event, observe_vehicle_soc)
+        fp_ml_interface.register_observer(event, observe_vehicle_route_lengths)
+        fp_ml_interface.register_observer(event, observe_assigned_routes)
+        fp_ml_interface.register_observer(event, observe_plan_stops)
+
+        # To record only every N time steps, wrap any observer with make_interval_gated:
+        # fp_ml_interface.register_observer(event, make_interval_gated(
+        #     observe_vehicle_positions,
+        #     recording_interval=5,
+        #     sim_start_time=fleetpy_config[G_SIM_START_TIME],
+        #     sim_time_step=fleetpy_config[G_SIM_TIME_STEP],
+        # ))
 
         # run interface
         try:

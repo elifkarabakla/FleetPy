@@ -1,4 +1,5 @@
-import random    
+import os
+import random
 import json
 from src.ml_gym.MLEnvs.MLEnv import MLEnv
 
@@ -13,9 +14,10 @@ class ObserveFleetStateEnv(MLEnv):
         
     def _compute_action(self, observation):
         # only observe and write to file, no action -> for training
-        if not observation.get("vehicles"):  # interval gating returns {}
+        if not observation:  # interval gating returns {}
             return None
         if self.write_to_file:
+            os.makedirs(os.path.dirname(self.output_f), exist_ok=True)
             with open(self.output_f, 'a') as f:
                 f.write(json.dumps(observation, ensure_ascii=False, default=str) + '\n')
         return None
