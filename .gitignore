@@ -59,6 +59,9 @@ src/routing/cpp_router/build/*
 src/routing/cpp_router/PyNetwork.cpp
 src/routing/extractors/cache/*
 
+# macOS
+.DS_Store
+
 # IDE-related files
 *.idea
 .vscode/*
